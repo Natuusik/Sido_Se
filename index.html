@@ -6,303 +6,71 @@
   <title>ERP Dashboard - Управление производством</title>
   <!-- Подключаем Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    /* Настройки для мобильной версии (экраны до 640px) */
-    @media (max-width: 640px) {
-      #dashboard-container [class*="rounded-2xl"][class*="border"] > div:first-child,
-      #dashboard-container [class*="rounded-xl"][class*="border"] > div:first-child {
-        flex-wrap: wrap !important;
-        row-gap: 8px !important;
-      }
-
-      #dashboard-container [class*="rounded-2xl"][class*="border"] > div:first-child > *:last-child,
-      #dashboard-container [class*="rounded-xl"][class*="border"] > div:first-child > *:last-child {
-        flex-basis: 100% !important;
-        width: 100% !important;
-        white-space: normal !important;
-        overflow: visible !important;
-        text-overflow: clip !important;
-        padding-left: 2px !important;
-      }
-    }
-
-    /* Скрываем печатную таблицу на обычном экране */
-    #custom-print-area {
-      display: none;
-    }
-
-    @media print {
-      @page {
-        margin: 12mm;
-      }
-
-      body > *:not(#custom-print-area) {
-        display: none !important;
-      }
-
-      #custom-print-area {
-        display: block !important;
-        width: 100%;
-        font-family: Arial, sans-serif;
-        color: #111827;
-        font-variant-numeric: tabular-nums;
-      }
-
-      #custom-print-area h2 {
-        font-size: 18px;
-        font-weight: bold;
-        margin: 0 0 12px 0;
-      }
-
-      #custom-print-area table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-      }
-
-      #custom-print-area th,
-      #custom-print-area td {
-        border: 1px solid #9ca3af;
-        padding: 7px 10px;
-        vertical-align: middle;
-      }
-
-      #custom-print-area th {
-        background-color: #f3f4f6 !important;
-        font-weight: bold;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-
-      .col-num { width: 35px; text-align: center; }
-      .col-code { width: 90px; text-align: center; font-family: monospace; font-weight: bold; }
-      .col-title { text-align: left; }
-      .col-qty { width: 70px; text-align: right; border-left: 2px solid #4b5563 !important; }
-      .col-mult { width: 70px; text-align: right; }
-      .col-total { width: 85px; text-align: right; font-weight: bold; }
-    }
-  </style>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
+<style>
+  #custom-print-area {
+    display: none;
+  }
+
+  @media print {
+    html,
+    body {
+      margin: 0 !important;
+      padding: 0 !important;
+      height: auto !important;
+      background: #ffffff !important;
+    }
+
+    body > *:not(#custom-print-area) {
+      display: none !important;
+    }
+
+    #custom-print-area {
+      display: block !important;
+      position: static !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+      box-shadow: none !important;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm;
+    }
+  }
+</style>
 <body class="bg-stone-100 text-stone-800 min-h-screen p-4 md:p-8 lg:p-12">
 
   <!-- Основной контейнер с ограничением ширины и отступами со всех сторон -->
   <div class="max-w-6xl mx-auto space-y-6">
 
     <!-- Шапка дашборда -->
-    <header class="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 md:p-8 rounded-3xl border border-stone-200/80 shadow-sm">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-black text-stone-900 tracking-tight">ERP Dashboard</h1>
-        <p class="text-xs md:text-sm text-stone-500 mt-1">Production & Order Management</p>
-      </div>
-      
-      <div class="flex items-center flex-wrap gap-3 w-full sm:w-auto justify-between sm:justify-end">
-        <!-- Дата -->
-        <div id="current-date" class="text-xs md:text-sm font-semibold text-stone-700 bg-stone-50 px-4 py-2.5 rounded-2xl border border-stone-200 shadow-inner">
-        </div>
-        
-        <!-- Время последнего обновления -->
-        <div id="last-update-time" class="text-xs md:text-sm font-semibold text-stone-600 bg-stone-50 px-4 py-2.5 rounded-2xl border border-stone-200">
-          Updated: ---
-        </div>
+<header class="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 md:p-8 rounded-3xl border border-stone-200/80 shadow-sm">
+  <div>
+    <h1 class="text-2xl md:text-3xl font-black text-stone-900 tracking-tight">ERP Dashboard</h1>
+    <p class="text-xs md:text-sm text-stone-500 mt-1">Production & Order Management</p>
+  </div>
+  <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+    <div id="current-date" class="text-xs md:text-sm font-semibold text-stone-700 bg-stone-50 px-4 py-2.5 rounded-2xl border border-stone-200 shadow-inner">
+    </div>
+    <div id="last-update-time" class="text-xs md:text-sm font-semibold text-stone-500 bg-stone-50 px-4 py-2.5 rounded-2xl border border-stone-200">
+      🔄 Updated: --:--:--
+    </div>
+  </div>
+</header>
 
-        <!-- Кнопка обновления -->
-        <button id="refresh-btn" class="bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-medium px-4 py-2.5 rounded-2xl transition-colors shadow-sm flex items-center space-x-1.5 cursor-pointer">
-          <span>🔄 Refresh</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- Основное содержимое -->
+    <!-- Основное содержимое (таблицы, карточки, формы) -->
     <main id="dashboard-container" class="space-y-6"></main>
 
   </div>
-
-<script>
-  document.addEventListener('click', async (e) => {
-    // 1. Обработка кнопки ПЕЧАТИ (Print / PDF)
-    const printBtn = e.target.closest('button[id^="print-"][id$="-table"]');
-    if (printBtn) {
-      e.stopImmediatePropagation();
-      const section = printBtn.closest('section') || printBtn.closest('.bg-white') || printBtn.closest('div[id]');
-      if (!section) return;
-
-      const sectionId = section.id || '';
-      let headerTitle = 'Production Items';
-      if (sectionId.includes('ready')) {
-        headerTitle = 'Completed Goods';
-      } else if (sectionId.includes('process')) {
-        headerTitle = 'In Progress';
-      } 
-
-      const rows = Array.from(section.querySelectorAll('.draggable-row'));
-      if (rows.length === 0) {
-        alert('No data available in this section to print.');
-        return;
-      }
-
-      let tableRowsHtml = '';
-      rows.forEach((row, index) => {
-        const calcInputs = row.querySelectorAll('.item-calc-input');
-        const qty = calcInputs[0] ? calcInputs[0].value : '1';
-        const mult = calcInputs[1] ? calcInputs[1].value : '100';
-        const total = (Number(qty) * Number(mult)) || 0;
-
-        const clone = row.cloneNode(true);
-        
-        // УДАЛЯЕМ ВСЁ ЛИШНЕЕ ПРИ ПЕЧАТИ: кнопки, иконки файлов, значки, стрелочки и т.д.
-        clone.querySelectorAll('button, input, svg, a, span.text-stone-400, .group').forEach(el => el.remove());
-
-        // Извлекаем чистый код и название товара
-        const codeEl = row.querySelector('a span.font-mono');
-        const code = codeEl ? codeEl.textContent.trim() : '';
-
-        const titleEl = row.querySelector('div.font-medium');
-        // Очищаем название от тегов стилей черноты, если они там есть
-        const title = titleEl ? titleEl.textContent.trim() : '';
-
-        tableRowsHtml += `
-          <tr>
-            <td class="col-num">${index + 1}</td>
-            <td class="col-code">${code}</td>
-            <td class="col-title">${title}</td>
-            <td class="col-qty">${qty}</td>
-            <td class="col-mult">${mult}</td>
-            <td class="col-total">${total}</td>
-          </tr>
-        `;
-      });
-
-      let printArea = document.getElementById('custom-print-area');
-      if (!printArea) {
-        printArea = document.createElement('div');
-        printArea.id = 'custom-print-area';
-        document.body.appendChild(printArea);
-      }
-
-      printArea.innerHTML = `
-        <h2>${headerTitle}</h2>
-        <table>
-          <thead>
-            <tr>
-              <th class="col-num">№</th>
-              <th class="col-code">Code</th>
-              <th class="col-title">Product Title</th>
-              <th class="col-qty">Qty</th>
-              <th class="col-mult">Mult.</th>
-              <th class="col-total">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${tableRowsHtml}
-          </tbody>
-        </table>
-      `;
-
-      window.print();
-      return;
-    }
-
-    // 2. Обработка кнопки КОПИРОВАНИЯ В WORD (To Word)
-    const copyBtn = e.target.closest('button[id^="copy-"][id$="-table"]');
-    if (copyBtn) {
-      e.stopImmediatePropagation();
-      const section = copyBtn.closest('section') || copyBtn.closest('.bg-white') || copyBtn.closest('div[id]');
-      if (!section) return;
-
-      const sectionId = section.id || '';
-      let sectionTitle = 'Production Items';
-      if (sectionId.includes('ready')) {
-        sectionTitle = 'Completed Goods';
-      } else if (sectionId.includes('process')) {
-        sectionTitle = 'In Progress';
-      }
-
-      const rows = Array.from(section.querySelectorAll('.draggable-row'));
-      if (rows.length === 0) {
-        alert('No data available in this section to copy.');
-        return;
-      }
-
-      let htmlTable = `
-        <table border="1" cellspacing="0" cellpadding="5" style="border-collapse: collapse; font-family: Arial, sans-serif; font-size: 14px; width: 100%;">
-          <thead>
-            <tr style="background-color: #f3f4f6; text-align: left;">
-              <th style="padding: 8px; border: 1px solid #d1d5db;">№</th>
-              <th style="padding: 8px; border: 1px solid #d1d5db;">Code</th>
-              <th style="padding: 8px; border: 1px solid #d1d5db;">Product Title</th>
-              <th style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">Qty</th>
-              <th style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">Multiplier</th>
-              <th style="padding: 8px; border: 1px solid #d1d5db; text-align: right;">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-      `;
-
-      rows.forEach((row, index) => {
-        const calcInputs = row.querySelectorAll('.item-calc-input');
-        const qty = calcInputs[0] ? calcInputs[0].value : '1';
-        const mult = calcInputs[1] ? calcInputs[1].value : '100';
-        const total = (Number(qty) * Number(mult)) || 0;
-
-        const codeEl = row.querySelector('a span.font-mono');
-        const code = codeEl ? codeEl.textContent.trim() : '';
-
-        const titleEl = row.querySelector('div.font-medium');
-        const title = titleEl ? titleEl.innerHTML.trim() : '';
-
-        htmlTable += `
-          <tr>
-            <td style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">${index + 1}</td>
-            <td style="padding: 8px; border: 1px solid #d1d5db; font-family: monospace; font-weight: bold;">${code}</td>
-            <td style="padding: 8px; border: 1px solid #d1d5db;">${title}</td>
-            <td style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">${qty}</td>
-            <td style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">${mult}</td>
-            <td style="padding: 8px; border: 1px solid #d1d5db; text-align: right; font-weight: bold;">${total}</td>
-          </tr>
-        `;
-      });
-
-      htmlTable += `</tbody></table>`;
-
-      try {
-        const clipboardItem = new ClipboardItem({
-          "text/html": new Blob([htmlTable], { type: "text/html" }),
-          "text/plain": new Blob([htmlTable.replace(/<[^>]*>?/gm, '')], { type: "text/plain" })
-        });
-        await navigator.clipboard.write([clipboardItem]);
-        alert(`Table for "${sectionTitle}" successfully copied! Paste into Word (Ctrl + V).`);
-      } catch (err) {
-        console.warn('ClipboardItem error, trying fallback...', err);
-        try {
-          const tempDiv = document.createElement('div');
-          tempDiv.innerHTML = htmlTable;
-          tempDiv.style.position = 'fixed';
-          tempDiv.style.left = '-9999px';
-          document.body.appendChild(tempDiv);
-          
-          const range = document.createRange();
-          range.selectNode(tempDiv);
-          const selection = window.getSelection();
-          if (selection) {
-            selection.removeAllRanges();
-            selection.addRange(range);
-            document.execCommand('copy');
-            selection.removeAllRanges();
-          }
-          document.body.removeChild(tempDiv);
-          alert(`Table for "${sectionTitle}" copied! Paste into Word.`);
-        } catch (fallbackErr) {
-          console.error('All copy methods failed:', fallbackErr);
-          alert('Failed to copy. Check browser permissions.');
-        }
-      }
-    }
-  });
-</script>
-
-  <!-- Подключаем Supabase клиент через CDN -->
+<!-- Подключаем Supabase клиент через CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Подключаем скомпилированный скрипт -->
-<script type="module" src="script.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>

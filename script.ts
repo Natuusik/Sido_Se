@@ -1,8 +1,6 @@
-// ==========================================
-// 1. Инициализация и настройки Supabase
-// ==========================================
-export {}; // Требуется для module: commonjs
+// Объявляем глобальные объекты, загруженные из CDN в HTML
 declare const supabase: any;
+declare const jspdf: any;
 
 const SUPABASE_URL = 'https://vuppdvlpsbyzhcmalhoi.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_frIjzGAOaW77jegazxN-_Q_OUqN-hzO';
@@ -11,24 +9,34 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const TABLE_NAME = 'sidose_tasks';
 const ARCHIVE_TABLE_NAME = 'shipment_archives';
 
-// Элементы интерфейса
-const refreshButton = document.getElementById('refresh-btn') as HTMLButtonElement | null;
-const lastUpdateDiv = document.getElementById('last-update-time') as HTMLElement | null;
+type ItemStatus = 'ready' | 'process' | 'deleted';
 
 interface CatalogItem {
   code: string;
   title: string;
   pdfUrl: string;
   pdfUrl2?: string;
-  defaultMultiplier?: number; // Новое поле для стандартного множителя
+  defaultMultiplier?: number;
 }
-interface ProductionItem extends CatalogItem {
+
+interface ProductionItem {
   id: number;
-  status: 'ready' | 'process' | 'deleted';
+  code: string;
+  title: string;
+  status: ItemStatus;
+  pdfUrl: string;
   quantity?: number;
   multiplier?: number;
   note?: string;
   sort_order?: number;
+}
+
+interface ShipmentBatch {
+  id: number;
+  batch_name: string;
+  shipped_at: string;
+  items_json: ProductionItem[];
+  total_items: number;
 }
 
 const catalogDatabase: CatalogItem[] = [
@@ -44,7 +52,6 @@ const catalogDatabase: CatalogItem[] = [
   { code: "714013", title: "End Paper A3 Portrait Black", pdfUrl: "./docs/714013.pdf" },
   { code: "714014", title: "End Paper Letter Portrait Black", pdfUrl: "./docs/714014.pdf" },
   { code: "714016", title: "End Paper 305x305 Square Black", pdfUrl: "./docs/714016.pdf" },
- 
   { code: "732002", title: "BXT A4 Portrait White", pdfUrl: "./docs/732002.pdf" },
   { code: "732005", title: "BXT A4 Landscape Black", pdfUrl: "./docs/732005.pdf" },
   { code: "732007", title: "BXT Letter Landscape White", pdfUrl: "./docs/732007.pdf" },
@@ -58,32 +65,27 @@ const catalogDatabase: CatalogItem[] = [
   { code: "732048", title: "BXT Black Special Endsheet 295 x 210 Landscape NSM", pdfUrl: "./docs/732048.pdf" },
   { code: "732053", title: "BXT End sheet white 254 x 254 mm Square White", pdfUrl: "./docs/732053.pdf" },
   { code: "732054", title: "BXT End sheet white 254 x 254 mm Square Black", pdfUrl: "./docs/732054.pdf" },
-
- { code: "714037", title: "Lazer Printable 329x500 50 pcs", pdfUrl: "./docs/714037.pdf", defaultMultiplier: 50 },
+  { code: "714037", title: "Lazer Printable 329x500 50 pcs", pdfUrl: "./docs/714037.pdf", defaultMultiplier: 50 },
   { code: "714039", title: "Lazer Printable 329x500 500 pcs", pdfUrl: "./docs/714039.pdf", pdfUrl2: "./docs/Laser_329x500_RedLebel.pdf", defaultMultiplier: 500 },
   { code: "714040", title: "Lazer Printable 329x660 250 pcs", pdfUrl: "./docs/714040.pdf", defaultMultiplier: 250 },
   { code: "714106", title: "Lazer Printable Lamifree 329x660 250 pcs", pdfUrl: "./docs/714106.pdf", defaultMultiplier: 250 },
   { code: "714041", title: "Inkjet Printable 329x530 50 pcs", pdfUrl: "./docs/714041.pdf", defaultMultiplier: 50 },
   { code: "714043", title: "Inkjet Printable 329x530 500 pcs", pdfUrl: "./docs/714043.pdf", defaultMultiplier: 500 },
   { code: "714044", title: "Inkjet Printable 329x660 250 pcs", pdfUrl: "./docs/714044.pdf", defaultMultiplier: 250 },
-
   { code: "714047", title: "Grey Board A4 Portrait 207x302 / 2 mm", pdfUrl: "./docs/714047.pdf" },
   { code: "714048", title: "Grey Board A4 Landscape 294x220 / 2 mm", pdfUrl: "./docs/714048.pdf" },
   { code: "714056", title: "Grey Board A4 Portrait 207x302 / 3 mm", pdfUrl: "./docs/714056.pdf" },
   { code: "714057", title: "Grey Board A4 Landscape 294x220 / 3 mm", pdfUrl: "./docs/714057.pdf" },
-
   { code: "714306", title: "Casing-In Sheet 24 310 (S) x 480 mm", pdfUrl: "./docs/714306.pdf" },
   { code: "714307", title: "Casing-In Sheet 30 310 (S) x 480 mm", pdfUrl: "./docs/714307.pdf" },
-
   { code: "721003", title: "FM 333x350 White", pdfUrl: "./docs/721003.pdf" },
   { code: "721011", title: "FM 333x350 White", pdfUrl: "./docs/721011.pdf" },
   { code: "722002", title: "FM 333x230 White", pdfUrl: "./docs/722002.pdf" },
   { code: "722004", title: "FM 333x318 White", pdfUrl: "./docs/722004.pdf" },
   { code: "722006", title: "FM 333x318 White / 850mic", pdfUrl: "./docs/722006.pdf", defaultMultiplier: 50 },
-  { code: "721005", title: "FM 333x350 White / 850mic", pdfUrl: "./docs/721005.pdf" , defaultMultiplier: 50},
+  { code: "721005", title: "FM 333x350 White / 850mic", pdfUrl: "./docs/721005.pdf", defaultMultiplier: 50 },
   { code: "722007", title: "FM 333x230 White", pdfUrl: "./docs/722007.pdf" },
   { code: "722016", title: "FM 440x318 White", pdfUrl: "./docs/722016.pdf" },
-
   { code: "707072", title: "Replaceable drain pan for ONE series (10 pcs)", pdfUrl: "./docs/707072.pdf" },
   { code: "714020", title: "End Paper Pro HD 220x220mm White", pdfUrl: "./docs/714020.pdf" },
   { code: "714023", title: "End Paper Pro HD Letter Portrait White", pdfUrl: "./docs/714023.pdf" },
@@ -98,18 +100,20 @@ const catalogDatabase: CatalogItem[] = [
 
 let items: ProductionItem[] = [];
 let lastUpdateTime: Date | null = null;
+let cachedArchiveData: ShipmentBatch[] = [];
 
+const refreshButton = document.getElementById('refresh-btn') as HTMLButtonElement | null;
 const dashboardContainer = document.getElementById('dashboard-container');
 
 function renderHeaderDate(): void {
   const dateContainer = document.getElementById('current-date');
   if (!dateContainer) return;
 
-  const options: Intl.DateTimeFormatOptions = { 
-    weekday: 'long', 
-    year: 'numeric', 
-    month: 'long', 
-    day: 'numeric' 
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
   };
   const today = new Date().toLocaleDateString('en-US', options);
   dateContainer.innerText = today.charAt(0).toUpperCase() + today.slice(1);
@@ -128,15 +132,10 @@ function renderLastUpdateTime(): void {
     return;
   }
 
-  const d = lastUpdateTime as any;
-  const day = pad(d.getDate());
-  const month = pad(d.getMonth() + 1);
-  const year = d.getFullYear();
-  const hours = pad(d.getHours());
-  const minutes = pad(d.getMinutes());
-  const seconds = pad(d.getSeconds());
-
-  timeContainer.innerText = `Updated: ${day}.${month}.${year} ${hours}:${minutes}:${seconds}`;
+  const d = lastUpdateTime;
+  timeContainer.innerText =
+    `Updated: ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 async function updateLastModifiedTime(): Promise<void> {
@@ -148,25 +147,87 @@ async function updateLastModifiedTime(): Promise<void> {
       .eq('id', 1);
 
     if (error) {
-      console.error('Ошибка сохранения времени в базу:', error);
+      console.error('Error saving update time:', error);
     } else {
       lastUpdateTime = now;
       renderLastUpdateTime();
     }
   } catch (err) {
-    console.error('Ошибка при обновлении времени:', err);
+    console.error('Error updating time:', err);
   }
 }
 
 function formatTitle(title: string): string {
-  return title.replace(/black/gi, function(match) {
+  return title.replace(/black/gi, (match: string) => {
     return `<span style="font-style: italic; text-decoration: underline;">${match}</span>`;
   });
 }
 
+function formatBatchNameEn(batchName: string): string {
+  if (!batchName) return 'Shipment';
+
+  let result = batchName
+    .replace(/^Отправка\s*/i, 'Shipment ')
+    .replace(/[а-яА-ЯёЁ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  result = result.replace(/\b\d{1,2}[./]\d{1,2}[./]\d{4}\b/g, (match) =>
+    formatDateDots(match)
+  );
+
+  return result || 'Shipment';
+}
+function formatArchiveMonthOptionLabel(dateStr: string): string {
+  const d = new Date(dateStr);
+  const formatted = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+function formatDateDots(input: string | Date): string {
+  if (input instanceof Date) {
+    if (isNaN(input.getTime())) return '';
+    return `${pad(input.getDate())}.${pad(input.getMonth() + 1)}.${input.getFullYear()}`;
+  }
+
+  const trimmed = String(input).trim();
+
+  // Если в строке уже есть дата с точками DD.MM.YYYY
+  const dotMatch = trimmed.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);
+  if (dotMatch) {
+    return `${pad(Number(dotMatch[1]))}.${pad(Number(dotMatch[2]))}.${dotMatch[3]}`;
+  }
+
+  // Если дата со слэшами (в en-US это M/D/YYYY)
+  const slashMatch = trimmed.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+  if (slashMatch) {
+    const month = Number(slashMatch[1]);
+    const day = Number(slashMatch[2]);
+    const year = slashMatch[3];
+    return `${pad(day)}.${pad(month)}.${year}`;
+  }
+
+  const parsed = new Date(trimmed);
+  if (!isNaN(parsed.getTime())) {
+    return `${pad(parsed.getDate())}.${pad(parsed.getMonth() + 1)}.${parsed.getFullYear()}`;
+  }
+
+  return trimmed;
+}
+
+function formatDateTimeDots(dateStr: string): string {
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return String(dateStr);
+  return (
+    `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}, ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  );
+}
 async function fetchItemsFromSupabase(): Promise<void> {
   try {
-    const { data: taskData, error: taskError } = await supabaseClient.from(TABLE_NAME).select('*');
+    const { data: taskData, error: taskError } = await supabaseClient
+      .from(TABLE_NAME)
+      .select('*');
+
     if (taskError) {
       console.error('Supabase tasks error:', taskError.message);
     } else if (taskData) {
@@ -184,7 +245,6 @@ async function fetchItemsFromSupabase(): Promise<void> {
     } else {
       lastUpdateTime = null;
     }
-
   } catch (err) {
     console.error('Fetch exception:', err);
   } finally {
@@ -193,43 +253,38 @@ async function fetchItemsFromSupabase(): Promise<void> {
   }
 }
 
-(window as any).markAsReady = async function(itemId: number) {
+(window as any).markAsReady = async function (itemId: number): Promise<void> {
   try {
-    const item = items.find(i => i.id === itemId);
+    const item = items.find((i) => i.id === itemId);
     if (!item) return;
 
-    const readyItems = items.filter(i => i.status === 'ready');
-    const maxSortOrder = readyItems.length > 0 
-      ? Math.max(...readyItems.map(i => i.sort_order ?? 0)) 
+    const readyItems = items.filter((i) => i.status === 'ready');
+    const maxSortOrder = readyItems.length > 0
+      ? Math.max(...readyItems.map((i) => i.sort_order ?? 0))
       : -1;
-    const newSortOrder = maxSortOrder + 1;
 
     const { error } = await supabaseClient
       .from(TABLE_NAME)
-      .update({ 
-        status: 'ready',
-        sort_order: newSortOrder 
-      })
+      .update({ status: 'ready', sort_order: maxSortOrder + 1 })
       .eq('id', itemId);
 
     if (error) {
-      console.error('Ошибка Supabase:', error);
-      alert('Не удалось обновить статус: ' + error.message);
+      console.error('Supabase error:', error);
+      alert('Failed to update status: ' + error.message);
     } else {
       await updateLastModifiedTime();
       await fetchItemsFromSupabase();
     }
   } catch (err) {
-    console.error('Ошибка в markAsReady:', err);
+    console.error('Error in markAsReady:', err);
   }
 };
 
-(window as any).undoLastDelete = async function() {
-  const deletedItems = items.filter(i => i.status === 'deleted');
+(window as any).undoLastDelete = async function (): Promise<void> {
+  const deletedItems = items.filter((i) => i.status === 'deleted');
   if (deletedItems.length === 0) return;
 
   const lastDeleted = deletedItems[deletedItems.length - 1];
-
   try {
     const { error } = await supabaseClient
       .from(TABLE_NAME)
@@ -237,32 +292,31 @@ async function fetchItemsFromSupabase(): Promise<void> {
       .eq('id', lastDeleted.id);
 
     if (error) {
-      console.error('Ошибка отмены удаления:', error);
-      alert('Не удалось восстановить позицию: ' + error.message);
+      console.error('Undo error:', error);
+      alert('Failed to restore item: ' + error.message);
     } else {
       await updateLastModifiedTime();
       await fetchItemsFromSupabase();
     }
   } catch (err) {
-    console.error('Ошибка в undoLastDelete:', err);
+    console.error('Error in undoLastDelete:', err);
   }
 };
 
-(window as any).editItemModal = function(itemId: number) {
-  const item = items.find(i => i.id === itemId);
+(window as any).editItemModal = function (itemId: number): void {
+  const item = items.find((i) => i.id === itemId);
   if (!item) return;
 
-  const newCode = prompt("Редактировать код товара:", item.code);
+  const newCode = prompt('Edit item code:', item.code);
   if (newCode === null) return;
 
-  const newTitle = prompt("Редактировать название товара:", item.title);
+  const newTitle = prompt('Edit item title:', item.title);
   if (newTitle === null) return;
 
   const trimmedCode = newCode.trim();
   const trimmedTitle = newTitle.trim();
-
   if (!trimmedCode || !trimmedTitle) {
-    alert("Код и название не могут быть пустыми!");
+    alert('Code and title cannot be empty!');
     return;
   }
 
@@ -270,13 +324,14 @@ async function fetchItemsFromSupabase(): Promise<void> {
   item.title = trimmedTitle;
   item.pdfUrl = `./docs/${trimmedCode}.pdf`;
 
-  supabaseClient.from(TABLE_NAME)
+  supabaseClient
+    .from(TABLE_NAME)
     .update({ code: trimmedCode, title: trimmedTitle, pdfUrl: item.pdfUrl })
     .eq('id', itemId)
     .then(async ({ error }: { error: any }) => {
       if (error) {
-        console.error("Ошибка обновления:", error);
-        alert("Не удалось сохранить изменения в базе.");
+        console.error('Update error:', error);
+        alert('Failed to save changes.');
       } else {
         await updateLastModifiedTime();
       }
@@ -284,253 +339,599 @@ async function fetchItemsFromSupabase(): Promise<void> {
     });
 };
 
-// ==========================================
-// Функция отправки (архивации) готовых товаров
-// ==========================================
-(window as any).shipCompletedGoods = async function() {
-  const readyItems = items.filter(i => i.status === 'ready');
+(window as any).shipCompletedGoods = async function (): Promise<void> {
+  const readyItems = items.filter((i) => i.status === 'ready');
   if (readyItems.length === 0) {
-    alert('Нет готовых товаров для отправки!');
+    alert('No completed goods to ship!');
     return;
   }
 
-  const batchName = prompt("Введите название или дату отправки (например: Партия от 26.11.2026):", `Отправка ${new Date().toLocaleDateString()}`);
+  const batchName = prompt(
+    'Enter shipment name or date:',
+    `Shipment ${new Date().toLocaleDateString('en-US')}`
+  );
   if (!batchName) return;
 
   try {
-    // 1. Сохраняем в таблицу архива
     const archivePayload = {
       batch_name: batchName.trim(),
       items_json: readyItems,
       total_items: readyItems.length
     };
 
-    const { error: archiveError } = await supabaseClient.from(ARCHIVE_TABLE_NAME).insert([archivePayload]);
+    const { error: archiveError } = await supabaseClient
+      .from(ARCHIVE_TABLE_NAME)
+      .insert([archivePayload]);
+
     if (archiveError) {
-      alert('Ошибка при сохранении в архив: ' + archiveError.message);
+      alert('Error saving to archive: ' + archiveError.message);
       return;
     }
 
-    // 2. Удаляем отправленные товары из основной таблицы задач навсегда (или помечаем)
     for (const item of readyItems) {
       await supabaseClient.from(TABLE_NAME).delete().eq('id', item.id);
     }
 
-    alert('Партия успешно отправлена в архив и очищена с экрана!');
+    alert('Shipment archived and cleared from screen!');
     await updateLastModifiedTime();
     await fetchItemsFromSupabase();
-
   } catch (err) {
-    console.error('Ошибка отправки партии:', err);
-    alert('Произошла ошибка при отправке.');
+    console.error('Shipment error:', err);
+    alert('An error occurred while shipping.');
   }
 };
 
 // ==========================================
-// Открытие модального окна архива отправок
+// Shipment Archive: Word, PDF, Print, Clear
 // ==========================================
-(window as any).openShipmentArchiveModal = async function() {
-  const existingModal = document.getElementById('archive-modal-overlay');
-  if (existingModal) existingModal.remove();
+(window as any).openShipmentArchiveModal = async function (): Promise<void> {
+  document.getElementById('archive-modal-overlay')?.remove();
 
   const overlay = document.createElement('div');
   overlay.id = 'archive-modal-overlay';
-  overlay.className = 'fixed inset-0 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4';
-  
+  overlay.className = 'fixed inset-0 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4 no-print';
   overlay.innerHTML = `
-    <div class="bg-white rounded-3xl p-6 md:p-8 max-w-3xl w-full border border-stone-200 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+    <div class="bg-white rounded-3xl p-6 md:p-8 max-w-4xl w-full border border-stone-200 shadow-2xl space-y-4 max-h-[88vh] flex flex-col">
       <div class="flex items-center justify-between border-b border-stone-100 pb-3">
         <h3 class="text-lg font-bold text-stone-900 flex items-center space-x-2">
-          <span>📁 Архив отправок и партий</span>
+          <span>📁 Shipment Archive</span>
         </h3>
-        <button onclick="document.getElementById('archive-modal-overlay').remove()" class="text-stone-400 hover:text-stone-700 text-lg font-bold px-2 py-1">✕</button>
+        <button onclick="document.getElementById('archive-modal-overlay')?.remove()" class="text-stone-400 hover:text-stone-700 text-lg font-bold px-2 py-1">✕</button>
       </div>
-      
+
+      <div id="archive-controls-bar" class="hidden flex-col sm:flex-row sm:items-center justify-between gap-3 bg-stone-50 p-3.5 rounded-2xl border border-stone-200">
+        <div class="flex items-center space-x-2">
+          <label for="archive-month-filter" class="text-xs font-semibold text-stone-600 whitespace-nowrap">Month:</label>
+          <select id="archive-month-filter" onchange="renderFilteredArchiveList()" class="bg-white border border-stone-300 text-stone-800 text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500">
+            <option value="all">All Months</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="downloadFilteredArchiveWord()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs px-3 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Download selected period as Word (.doc)">
+            <span>📝 Word</span>
+          </button>
+          <button onclick="downloadFilteredArchivePdf()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Download selected period as PDF">
+            <span>📄 PDF</span>
+          </button>
+          <button onclick="printFilteredArchive()" class="bg-stone-800 hover:bg-stone-900 text-white text-xs px-3 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Print selected period">
+            <span>🖨️ Print</span>
+          </button>
+          <button onclick="clearAllShipmentArchive()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs px-3 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Delete all archive records and start fresh">
+            <span>🗑️ Clear Archive</span>
+          </button>
+        </div>
+      </div>
+
       <div id="archive-list-content" class="overflow-y-auto space-y-3 flex-1 pr-1">
-        <p class="text-stone-400 text-sm italic text-center py-6">Загрузка архива...</p>
+        <p class="text-stone-400 text-sm italic text-center py-6">Loading archive...</p>
       </div>
 
       <div class="flex items-center justify-end pt-2 border-t border-stone-100">
-        <button onclick="document.getElementById('archive-modal-overlay').remove()" class="bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-colors">Закрыть</button>
+        <button onclick="document.getElementById('archive-modal-overlay')?.remove()" class="bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-colors">Close</button>
       </div>
     </div>
   `;
-
   document.body.appendChild(overlay);
 
-  // Загружаем архивы из базы
   try {
-    const { data, error } = await supabaseClient.from(ARCHIVE_TABLE_NAME).select('*').order('shipped_at', { ascending: false });
+    const { data, error } = await supabaseClient
+      .from(ARCHIVE_TABLE_NAME)
+      .select('*')
+      .order('shipped_at', { ascending: false });
+
     const contentContainer = document.getElementById('archive-list-content');
+    const controlsBar = document.getElementById('archive-controls-bar');
     if (!contentContainer) return;
 
     if (error || !data || data.length === 0) {
-      contentContainer.innerHTML = `<p class="text-stone-400 text-sm italic text-center py-6">Архив отправок пуст.</p>`;
+      contentContainer.innerHTML = `<p class="text-stone-400 text-sm italic text-center py-6">Shipment archive is empty.</p>`;
       return;
     }
 
-    let html = '';
-    data.forEach((batch: any) => {
-      const dateFormatted = new Date(batch.shipped_at).toLocaleString();
-      const itemsList = batch.items_json || [];
+    cachedArchiveData = data as ShipmentBatch[];
 
-      let itemsTableHtml = '';
-      itemsList.forEach((it: any, idx: number) => {
-        const rowTotal = (it.quantity ?? 1) * (it.multiplier ?? 100);
-        itemsTableHtml += `
-          <tr class="border-b border-stone-100 text-xs">
-            <td class="py-1.5 px-2 text-center font-bold text-stone-500">${idx + 1}</td>
-            <td class="py-1.5 px-2 font-mono font-bold">${it.code}</td>
-            <td class="py-1.5 px-2">${it.title}</td>
-            <td class="py-1.5 px-2 text-right">${it.quantity ?? 1} × ${it.multiplier ?? 100}</td>
-            <td class="py-1.5 px-2 text-right font-bold text-blue-600">${rowTotal}</td>
-          </tr>
-        `;
+    if (controlsBar) {
+      controlsBar.classList.remove('hidden');
+      controlsBar.classList.add('flex');
+    }
+
+    const monthSelect = document.getElementById('archive-month-filter') as HTMLSelectElement | null;
+    if (monthSelect) {
+      const monthsMap = new Map<string, string>();
+      cachedArchiveData.forEach((batch) => {
+        const d = new Date(batch.shipped_at);
+        const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+        if (!monthsMap.has(key)) {
+          monthsMap.set(key, formatArchiveMonthOptionLabel(batch.shipped_at));
+        }
       });
 
-      html += `
-        <div class="border border-stone-200 rounded-2xl p-4 bg-stone-50/50 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200/60 pb-2">
-            <div>
-              <h4 class="font-bold text-stone-900 text-sm">${batch.batch_name}</h4>
-              <p class="text-xs text-stone-500">Дата отправки: ${dateFormatted} | Позиций: ${batch.total_items}</p>
-            </div>
-            <button onclick="printArchiveBatch(${batch.id})" class="bg-stone-800 hover:bg-stone-900 text-white text-xs px-3 py-1.5 rounded-xl font-medium transition-colors shadow-sm self-start sm:self-auto">🖨️ Печать / PDF отчета</button>
-          </div>
-          <table class="w-full text-left bg-white rounded-xl overflow-hidden border border-stone-200">
-            <thead class="bg-stone-100 text-[11px] text-stone-600 uppercase">
-              <tr>
-                <th class="py-1.5 px-2 text-center w-8">№</th>
-                <th class="py-1.5 px-2 w-24">Code</th>
-                <th class="py-1.5 px-2">Title</th>
-                <th class="py-1.5 px-2 text-right w-24">Calculation</th>
-                <th class="py-1.5 px-2 text-right w-20">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${itemsTableHtml}
-            </tbody>
-          </table>
-        </div>
-      `;
-    });
+      let optionsHtml = `<option value="all">All Months (${cachedArchiveData.length})</option>`;
+      monthsMap.forEach((label, key) => {
+        optionsHtml += `<option value="${key}">${label}</option>`;
+      });
+      monthSelect.innerHTML = optionsHtml;
+    }
 
-    contentContainer.innerHTML = html;
-
-    // Сохраняем данные архива глобально для печати
-    (window as any).cachedArchiveData = data;
-
+    (window as any).renderFilteredArchiveList();
   } catch (err) {
-    console.error('Ошибка загрузки архива:', err);
+    console.error('Error loading archive:', err);
     const contentContainer = document.getElementById('archive-list-content');
     if (contentContainer) {
-      contentContainer.innerHTML = `<p class="text-rose-500 text-sm text-center py-6">Ошибка загрузки данных из базы.</p>`;
+      contentContainer.innerHTML = `<p class="text-rose-500 text-sm text-center py-6">Error loading archive data.</p>`;
     }
   }
 };
 
-// Функция печати конкретной архивной партии в красивый PDF
-(window as any).printArchiveBatch = function(batchId: number) {
-  const data = (window as any).cachedArchiveData;
-  if (!data) return;
+function getFilteredArchiveBatches(): ShipmentBatch[] {
+  const monthSelect = document.getElementById('archive-month-filter') as HTMLSelectElement | null;
+  const selectedMonth = monthSelect ? monthSelect.value : 'all';
 
-  const batch = data.find((b: any) => b.id === batchId);
-  if (!batch) return;
+  if (selectedMonth === 'all') {
+    return cachedArchiveData;
+  }
 
-  const dateFormatted = new Date(batch.shipped_at).toLocaleString();
-  let tableRowsHtml = '';
+  return cachedArchiveData.filter((batch) => {
+    const d = new Date(batch.shipped_at);
+    const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+    return key === selectedMonth;
+  });
+}
 
-  batch.items_json.forEach((it: any, index: number) => {
-    const total = (it.quantity ?? 1) * (it.multiplier ?? 100);
-    tableRowsHtml += `
-      <tr>
-        <td class="col-num">${index + 1}</td>
-        <td class="col-code">${it.code}</td>
-        <td class="col-title">${it.title}</td>
-        <td class="col-qty">${it.quantity ?? 1}</td>
-        <td class="col-mult">${it.multiplier ?? 100}</td>
-        <td class="col-total">${total}</td>
-      </tr>
+(window as any).renderFilteredArchiveList = function (): void {
+  const contentContainer = document.getElementById('archive-list-content');
+  if (!contentContainer) return;
+
+  const filteredData = getFilteredArchiveBatches();
+  if (filteredData.length === 0) {
+    contentContainer.innerHTML = `<p class="text-stone-400 text-sm italic text-center py-6">No shipments found for the selected month.</p>`;
+    return;
+  }
+
+  let html = '';
+  filteredData.forEach((batch) => {
+    const dateFormatted = new Date(batch.shipped_at).toLocaleString('en-US');
+    const cleanBatchName = formatBatchNameEn(batch.batch_name);
+    const itemsList = batch.items_json || [];
+    let itemsTableHtml = '';
+
+    itemsList.forEach((it, idx) => {
+      const rowTotal = (it.quantity ?? 1) * (it.multiplier ?? 100);
+      itemsTableHtml += `
+        <tr class="border-b border-stone-100 text-xs">
+          <td class="py-1.5 px-2 text-center font-bold text-stone-500">${idx + 1}</td>
+          <td class="py-1.5 px-2 font-mono font-bold">${it.code}</td>
+          <td class="py-1.5 px-2">${it.title}</td>
+          <td class="py-1.5 px-2 text-right">${it.quantity ?? 1} × ${it.multiplier ?? 100}</td>
+          <td class="py-1.5 px-2 text-right font-bold text-blue-600">${rowTotal}</td>
+        </tr>
+      `;
+    });
+
+    html += `
+      <div class="border border-stone-200 rounded-2xl p-4 bg-stone-50/50 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200/60 pb-2">
+          <div>
+            <h4 class="font-bold text-stone-900 text-sm">${cleanBatchName}</h4>
+            <p class="text-xs text-stone-500">Archived: ${dateFormatted} | Items: ${batch.total_items}</p>
+          </div>
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <button onclick="downloadSingleBatchWord(${batch.id})" class="bg-sky-600 hover:bg-sky-700 text-white text-xs px-3 py-1.5 rounded-xl font-medium transition-colors shadow-sm">📝 Word</button>
+            <button onclick="downloadSingleBatchPdf(${batch.id})" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded-xl font-medium transition-colors shadow-sm">📄 PDF</button>
+            <button onclick="printArchiveBatch(${batch.id})" class="bg-stone-800 hover:bg-stone-900 text-white text-xs px-3 py-1.5 rounded-xl font-medium transition-colors shadow-sm">🖨️ Print</button>
+          </div>
+        </div>
+        <table class="w-full text-left bg-white rounded-xl overflow-hidden border border-stone-200">
+          <thead class="bg-stone-100 text-[11px] text-stone-600 uppercase">
+            <tr>
+              <th class="py-1.5 px-2 text-center w-8">#</th>
+              <th class="py-1.5 px-2 w-24">Code</th>
+              <th class="py-1.5 px-2">Product Title</th>
+              <th class="py-1.5 px-2 text-right w-24">Calculation</th>
+              <th class="py-1.5 px-2 text-right w-20">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsTableHtml}
+          </tbody>
+        </table>
+      </div>
     `;
   });
 
+  contentContainer.innerHTML = html;
+};
+
+function buildArchiveReportHtml(batches: ShipmentBatch[], reportTitle: string): string {
+  let sectionsHtml = '';
+
+  batches.forEach((batch) => {
+    const dateFormatted = new Date(batch.shipped_at).toLocaleString('en-US');
+    const cleanBatchName = formatBatchNameEn(batch.batch_name);
+    let tableRowsHtml = '';
+    let batchGrandTotal = 0;
+
+    (batch.items_json || []).forEach((it, index) => {
+      const qty = it.quantity ?? 1;
+      const mult = it.multiplier ?? 100;
+      const total = qty * mult;
+      batchGrandTotal += total;
+
+      tableRowsHtml += `
+        <tr>
+          <td width="38" style="width: 38px; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; white-space: nowrap; color: #475569;">${index + 1}</td>
+          <td width="92" style="width: 92px; border: 1px solid #cbd5e1; padding: 6px 8px; font-family: Consolas, 'Courier New', monospace; font-weight: bold; white-space: nowrap; color: #0f172a;">${it.code}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 6px 10px; color: #1e293b; word-break: break-word;">${it.title}</td>
+          <td width="56" style="width: 56px; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; white-space: nowrap; color: #1e293b;">${qty}</td>
+          <td width="64" style="width: 64px; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; white-space: nowrap; color: #1e293b;">${mult}</td>
+          <td width="82" style="width: 82px; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; font-weight: bold; white-space: nowrap; color: #0f172a;">${total}</td>
+        </tr>
+      `;
+    });
+
+    sectionsHtml += `
+      <div style="margin-bottom: 24px; page-break-inside: avoid;">
+        <div style="font-size: 15px; font-weight: bold; color: #0f172a; margin-bottom: 3px;">${cleanBatchName}</div>
+        <div style="font-size: 11px; color: #475563; margin-bottom: 8px;">
+          Archived: ${dateFormatted}  |  Items: ${batch.total_items}  |  Total units: <strong>${batchGrandTotal}</strong>
+        </div>
+        <table width="100%" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; table-layout: fixed; font-family: Calibri, Arial, sans-serif; font-size: 12px;">
+          <thead>
+            <tr style="background-color: #f1f5f9;">
+              <th width="38" style="width: 38px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: center; white-space: nowrap; color: #334155;">#</th>
+              <th width="92" style="width: 92px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; white-space: nowrap; color: #334155;">Code</th>
+              <th style="border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; color: #334155;">Product Title</th>
+              <th width="56" style="width: 56px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: right; white-space: nowrap; color: #334155;">Qty</th>
+              <th width="64" style="width: 64px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: right; white-space: nowrap; color: #334155;">Mult.</th>
+              <th width="82" style="width: 82px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: right; white-space: nowrap; color: #334155;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
+  });
+
+  return `
+    <div style="font-family: Calibri, Arial, sans-serif; color: #0f172a;">
+      <h2 style="margin: 0 0 14px 0; font-size: 18px; color: #0f172a; border-bottom: 2px solid #cbd5e1; padding-bottom: 6px;">${reportTitle}</h2>
+      ${sectionsHtml}
+    </div>
+  `;
+}
+
+function exportHtmlToWordFile(htmlContent: string, fileName: string): void {
+  const fullDoc = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:w="urn:schemas-microsoft-com:office:word"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta charset="utf-8">
+      <title>${fileName}</title>
+      <style>
+        @page {
+          size: A4 portrait;
+          margin: 14mm;
+        }
+        body {
+          font-family: Calibri, Arial, sans-serif;
+          color: #0f172a;
+          font-size: 12px;
+        }
+        table {
+          border-collapse: collapse;
+          width: 100%;
+          table-layout: fixed;
+        }
+        th, td {
+          mso-line-height-rule: exactly;
+        }
+      </style>
+    </head>
+    <body>${htmlContent}</body>
+    </html>
+  `;
+
+  const blob = new Blob(['\ufeff', fullDoc], { type: 'application/msword;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${fileName}.doc`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function exportBatchesToPdfFile(batches: ShipmentBatch[], reportTitle: string, fileName: string): void {
+  const jsPdfLib = (window as any).jspdf?.jsPDF;
+  if (!jsPdfLib) {
+    alert('PDF library is not loaded.');
+    return;
+  }
+
+  const doc = new jsPdfLib({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let currentY = 16;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.setTextColor(15, 23, 42);
+  doc.text(reportTitle, 14, currentY);
+  currentY += 4;
+
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.6);
+  doc.line(14, currentY, pageWidth - 14, currentY);
+  currentY += 8;
+
+  batches.forEach((batch) => {
+    if (currentY > 255) {
+      doc.addPage();
+      currentY = 16;
+    }
+
+    const dateFormatted = new Date(batch.shipped_at).toLocaleString('en-US');
+    const cleanBatchName = formatBatchNameEn(batch.batch_name);
+    let batchGrandTotal = 0;
+
+    const tableBody = (batch.items_json || []).map((it, index) => {
+      const qty = it.quantity ?? 1;
+      const mult = it.multiplier ?? 100;
+      const total = qty * mult;
+      batchGrandTotal += total;
+
+      return [
+        String(index + 1),
+        String(it.code),
+        String(it.title),
+        String(qty),
+        String(mult),
+        String(total)
+      ];
+    });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(15, 23, 42);
+    doc.text(cleanBatchName, 14, currentY);
+    currentY += 5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    doc.text(
+      `Archived: ${dateFormatted}   |   Items: ${batch.total_items}   |   Total units: ${batchGrandTotal}`,
+      14,
+      currentY
+    );
+    currentY += 3;
+
+    (doc as any).autoTable({
+      startY: currentY,
+      head: [['#', 'Code', 'Product Title', 'Qty', 'Mult.', 'Total']],
+      body: tableBody,
+      theme: 'grid',
+      margin: { left: 14, right: 14 },
+      styles: {
+        font: 'helvetica',
+        fontSize: 9,
+        cellPadding: 2.2,
+        textColor: [30, 41, 59],
+        lineColor: [203, 213, 225],
+        lineWidth: 0.2,
+        overflow: 'linebreak'
+      },
+      headStyles: {
+        fillColor: [241, 245, 249],
+        textColor: [51, 65, 85],
+        fontStyle: 'bold',
+        lineColor: [203, 213, 225],
+        lineWidth: 0.25
+      },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center' },
+        1: { cellWidth: 26, font: 'courier', fontStyle: 'bold' },
+        2: { cellWidth: 'auto' },
+        3: { cellWidth: 15, halign: 'right' },
+        4: { cellWidth: 17, halign: 'right' },
+        5: { cellWidth: 22, halign: 'right', fontStyle: 'bold' }
+      }
+    });
+
+    currentY = ((doc as any).lastAutoTable?.finalY ?? currentY + 10) + 10;
+  });
+
+  doc.save(`${fileName}.pdf`);
+}
+
+function triggerPrintHtml(htmlContent: string): void {
   let printArea = document.getElementById('custom-print-area');
   if (!printArea) {
     printArea = document.createElement('div');
     printArea.id = 'custom-print-area';
     document.body.appendChild(printArea);
   }
-
-  printArea.innerHTML = `
-    <h2>Отчет по отправке: ${batch.batch_name}</h2>
-    <p style="font-size: 12px; color: #4b5563; margin-bottom: 10px;">Дата архивации: ${dateFormatted} | Всего позиций: ${batch.total_items}</p>
-    <table>
-      <thead>
-        <tr>
-          <th class="col-num">№</th>
-          <th class="col-code">Code</th>
-          <th class="col-title">Product Title</th>
-          <th class="col-qty">Qty</th>
-          <th class="col-mult">Mult.</th>
-          <th class="col-total">Total</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${tableRowsHtml}
-      </tbody>
-    </table>
-  `;
-
+  printArea.innerHTML = htmlContent;
   window.print();
+}
+
+(window as any).downloadFilteredArchiveWord = function (): void {
+  const batches = getFilteredArchiveBatches();
+  if (!batches.length) {
+    alert('No archive records to download.');
+    return;
+  }
+
+  const monthSelect = document.getElementById('archive-month-filter') as HTMLSelectElement | null;
+  const periodLabel = monthSelect ? monthSelect.options[monthSelect.selectedIndex].text : 'All Months';
+  const reportHtml = buildArchiveReportHtml(batches, `Shipment Archive — ${periodLabel}`);
+  const safeFileName = `Shipment_Archive_${periodLabel.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+
+  exportHtmlToWordFile(reportHtml, safeFileName);
+};
+
+(window as any).downloadFilteredArchivePdf = function (): void {
+  const batches = getFilteredArchiveBatches();
+  if (!batches.length) {
+    alert('No archive records to download.');
+    return;
+  }
+
+  const monthSelect = document.getElementById('archive-month-filter') as HTMLSelectElement | null;
+  const periodLabel = monthSelect ? monthSelect.options[monthSelect.selectedIndex].text : 'All Months';
+  const safeFileName = `Shipment_Archive_${periodLabel.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+
+  exportBatchesToPdfFile(batches, `Shipment Archive — ${periodLabel}`, safeFileName);
+};
+
+(window as any).printFilteredArchive = function (): void {
+  const batches = getFilteredArchiveBatches();
+  if (!batches.length) {
+    alert('No archive records to print.');
+    return;
+  }
+
+  const monthSelect = document.getElementById('archive-month-filter') as HTMLSelectElement | null;
+  const periodLabel = monthSelect ? monthSelect.options[monthSelect.selectedIndex].text : 'All Months';
+  triggerPrintHtml(buildArchiveReportHtml(batches, `Shipment Archive — ${periodLabel}`));
+};
+
+(window as any).downloadSingleBatchWord = function (batchId: number): void {
+  const batch = cachedArchiveData.find((b) => b.id === batchId);
+  if (!batch) return;
+
+  const cleanName = formatBatchNameEn(batch.batch_name);
+  const reportHtml = buildArchiveReportHtml([batch], `Shipment Report: ${cleanName}`);
+  const safeFileName = `Shipment_${cleanName.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  exportHtmlToWordFile(reportHtml, safeFileName);
+};
+
+(window as any).downloadSingleBatchPdf = function (batchId: number): void {
+  const batch = cachedArchiveData.find((b) => b.id === batchId);
+  if (!batch) return;
+
+  const cleanName = formatBatchNameEn(batch.batch_name);
+  const safeFileName = `Shipment_${cleanName.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  exportBatchesToPdfFile([batch], `Shipment Report: ${cleanName}`, safeFileName);
+};
+
+(window as any).printArchiveBatch = function (batchId: number): void {
+  const batch = cachedArchiveData.find((b) => b.id === batchId);
+  if (!batch) return;
+
+  const cleanName = formatBatchNameEn(batch.batch_name);
+  triggerPrintHtml(buildArchiveReportHtml([batch], `Shipment Report: ${cleanName}`));
+};
+
+(window as any).clearAllShipmentArchive = async function (): Promise<void> {
+  if (!cachedArchiveData.length) return;
+
+  if (!confirm('Are you sure you want to delete ALL records from the shipment archive? This cannot be undone.')) {
+    return;
+  }
+  if (!confirm('Really clear the entire archive and start fresh? Downloading a Word or PDF backup first is recommended.')) {
+    return;
+  }
+
+  try {
+    const { error } = await supabaseClient
+      .from(ARCHIVE_TABLE_NAME)
+      .delete()
+      .not('id', 'is', null);
+
+    if (error) {
+      alert('Error clearing archive: ' + error.message);
+      return;
+    }
+
+    cachedArchiveData = [];
+    const controlsBar = document.getElementById('archive-controls-bar');
+    if (controlsBar) {
+      controlsBar.classList.add('hidden');
+      controlsBar.classList.remove('flex');
+    }
+
+    const contentContainer = document.getElementById('archive-list-content');
+    if (contentContainer) {
+      contentContainer.innerHTML = `<p class="text-stone-400 text-sm italic text-center py-6">Archive cleared. Ready for a fresh start.</p>`;
+    }
+
+    alert('Shipment archive cleared!');
+  } catch (err) {
+    console.error('Error clearing archive:', err);
+    alert('An error occurred while clearing the archive.');
+  }
 };
 
 // ==========================================
-// Модальное окно для заметок
+// Notes
 // ==========================================
-(window as any).openNoteModal = function(itemId: number) {
-  const item = items.find(i => i.id === itemId);
+(window as any).openNoteModal = function (itemId: number): void {
+  const item = items.find((i) => i.id === itemId);
   if (!item) return;
 
-  const existingModal = document.getElementById('note-modal-overlay');
-  if (existingModal) existingModal.remove();
+  document.getElementById('note-modal-overlay')?.remove();
 
   const overlay = document.createElement('div');
   overlay.id = 'note-modal-overlay';
   overlay.className = 'fixed inset-0 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4';
-  
   overlay.innerHTML = `
-    <div class="bg-white rounded-3xl p-6 md:p-8 max-w-lg w-full border border-red-200 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-150">
+    <div class="bg-white rounded-3xl p-6 md:p-8 max-w-lg w-full border border-red-200 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-stone-100 pb-3">
         <h3 class="text-base font-bold text-stone-900 flex items-center space-x-2">
           <span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>
-          <span>Заметка к позиции: <span class="text-rose-600 font-mono">${item.code}</span></span>
+          <span>Note for item: <span class="text-rose-600 font-mono">${item.code}</span></span>
         </h3>
-        <button onclick="document.getElementById('note-modal-overlay').remove()" class="text-stone-400 hover:text-stone-700 text-lg font-bold px-2 py-1">✕</button>
+        <button onclick="document.getElementById('note-modal-overlay')?.remove()" class="text-stone-400 hover:text-stone-700 text-lg font-bold px-2 py-1">✕</button>
       </div>
-      
+
       <div>
         <p class="text-xs text-stone-500 mb-2 font-medium">${item.title}</p>
-        <textarea id="modal-note-text" rows="4" class="w-full bg-rose-50/40 border border-red-300 rounded-2xl p-3 text-sm text-stone-800 focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 font-sans" placeholder="Введите текст заметки...">${item.note ?? ''}</textarea>
+        <textarea id="modal-note-text" rows="4" class="w-full bg-rose-50/40 border border-red-300 rounded-2xl p-3 text-sm text-stone-800 focus:outline-none focus:border-rose-600 focus:ring-1 focus:ring-rose-600 font-sans" placeholder="Enter note text...">${item.note ?? ''}</textarea>
       </div>
 
       <div class="flex items-center justify-end space-x-3 pt-2">
-        <button onclick="document.getElementById('note-modal-overlay').remove()" class="bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors">Отмена</button>
-        <button onclick="saveNoteFromModal(${item.id})" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-sm shadow-rose-600/30">Сохранить заметку</button>
+        <button onclick="document.getElementById('note-modal-overlay')?.remove()" class="bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors">Cancel</button>
+        <button onclick="saveNoteFromModal(${item.id})" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-sm shadow-rose-600/30">Save Note</button>
       </div>
     </div>
   `;
-
   document.body.appendChild(overlay);
-  const textarea = document.getElementById('modal-note-text') as HTMLTextAreaElement;
-  if (textarea) textarea.focus();
+
+  const textarea = document.getElementById('modal-note-text') as HTMLTextAreaElement | null;
+  textarea?.focus();
 };
 
-(window as any).saveNoteFromModal = async function(itemId: number) {
-  const textarea = document.getElementById('modal-note-text') as HTMLTextAreaElement;
+(window as any).saveNoteFromModal = async function (itemId: number): Promise<void> {
+  const textarea = document.getElementById('modal-note-text') as HTMLTextAreaElement | null;
   if (!textarea) return;
 
   const val = textarea.value.trim();
-  const targetItem: any = items.find(i => i.id === itemId);
+  const targetItem = items.find((i) => i.id === itemId);
   if (targetItem) {
     targetItem.note = val;
   }
@@ -542,10 +943,13 @@ async function fetchItemsFromSupabase(): Promise<void> {
     renderDashboard();
   } catch (err) {
     console.error('Error updating note in Supabase:', err);
-    alert('Не удалось сохранить заметку.');
+    alert('Failed to save note.');
   }
 };
 
+// ==========================================
+// Dashboard Render
+// ==========================================
 function renderDashboard(): void {
   if (!dashboardContainer) return;
 
@@ -563,14 +967,14 @@ function renderDashboard(): void {
         <label class="block text-xs font-semibold text-stone-600 mb-1">Code</label>
         <input type="text" id="product-code" list="code-list" placeholder="Enter code..." class="w-full bg-stone-50 border border-stone-300 text-stone-800 text-sm rounded-xl p-2.5 focus:outline-none focus:border-blue-500" required />
         <datalist id="code-list">
-          ${catalogDatabase.map(item => `<option value="${item.code}">${item.title}</option>`).join('')}
+          ${catalogDatabase.map((item) => `<option value="${item.code}">${item.title}</option>`).join('')}
         </datalist>
       </div>
       <div class="md:col-span-6">
         <label class="block text-xs font-semibold text-stone-600 mb-1">Title (or select from database)</label>
         <input type="text" id="product-title" list="title-list" placeholder="Product title..." class="w-full bg-stone-50 border border-stone-300 text-stone-800 text-sm rounded-xl p-2.5 focus:outline-none focus:border-blue-500" required />
         <datalist id="title-list">
-          ${catalogDatabase.map(item => `<option value="${item.title}">${item.code}</option>`).join('')}
+          ${catalogDatabase.map((item) => `<option value="${item.title}">${item.code}</option>`).join('')}
         </datalist>
       </div>
       <div class="md:col-span-2">
@@ -580,115 +984,116 @@ function renderDashboard(): void {
   `;
   dashboardContainer.appendChild(addFormContainer);
 
-  const codeInput = document.getElementById('product-code') as HTMLInputElement;
-  const titleInput = document.getElementById('product-title') as HTMLInputElement;
+  const codeInput = document.getElementById('product-code') as HTMLInputElement | null;
+  const titleInput = document.getElementById('product-title') as HTMLInputElement | null;
 
   if (codeInput && titleInput) {
     codeInput.addEventListener('input', () => {
-      const found = catalogDatabase.find(i => i.code === codeInput.value.trim());
+      const found = catalogDatabase.find((i) => i.code === codeInput.value.trim());
       if (found) titleInput.value = found.title;
     });
 
     titleInput.addEventListener('input', () => {
-      const found = catalogDatabase.find(i => i.title === titleInput.value.trim());
+      const found = catalogDatabase.find((i) => i.title === titleInput.value.trim());
       if (found) codeInput.value = found.code;
     });
   }
 
-  const addItemForm = document.getElementById('add-item-form') as HTMLFormElement;
+  const addItemForm = document.getElementById('add-item-form') as HTMLFormElement | null;
   if (addItemForm) {
     addItemForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const cInput = document.getElementById('product-code') as HTMLInputElement;
-      const tInput = document.getElementById('product-title') as HTMLInputElement;
+      if (!codeInput || !titleInput) return;
 
-      const code = cInput.value.trim();
-      const title = tInput.value.trim();
-
+      const code = codeInput.value.trim();
+      const title = titleInput.value.trim();
       if (!code || !title) return;
-      const catalogMatch = catalogDatabase.find(i => i.code === code);
+
+      const catalogMatch = catalogDatabase.find((i) => i.code === code);
       const resolvedPdfUrl = catalogMatch ? catalogMatch.pdfUrl : `./docs/${code}.pdf`;
-      
-      // Автоматически берем дефолтный множитель из каталога, если он задан, иначе ставим 100
       const autoMultiplier = catalogMatch?.defaultMultiplier ?? 100;
 
-      const processItems = items.filter(i => i.status === 'process');
+      const processItems = items.filter((i) => i.status === 'process');
       const maxSortOrder = processItems.length > 0
-        ? Math.max(...processItems.map(i => i.sort_order ?? 0))
+        ? Math.max(...processItems.map((i) => i.sort_order ?? 0))
         : -1;
-      const newSortOrder = maxSortOrder + 1;
 
-      const newItem = {
+      const newItem: ProductionItem = {
         id: Date.now(),
-        code: code,
-        title: title,
-        status: 'process' as const,
+        code,
+        title,
+        status: 'process',
         pdfUrl: resolvedPdfUrl,
         quantity: 1,
-        multiplier: autoMultiplier, // <--- Здесь теперь автоматический множитель!
+        multiplier: autoMultiplier,
         note: '',
-        sort_order: newSortOrder
+        sort_order: maxSortOrder + 1
       };
+
       const { error } = await supabaseClient.from(TABLE_NAME).insert([newItem]);
       if (error) {
         console.error('Error inserting item:', error.message);
-        alert('Ошибка сохранения в Supabase: ' + error.message);
+        alert('Error saving to Supabase: ' + error.message);
       } else {
-        cInput.value = '';
-        tInput.value = '';
+        codeInput.value = '';
+        titleInput.value = '';
         await updateLastModifiedTime();
         await fetchItemsFromSupabase();
       }
     });
   }
 
-  const targetSections = [
-    { 
-      key: 'ready', 
-      title: '✅ Completed Goods', 
-      bgClass: 'bg-emerald-50 border-emerald-300 shadow-xl shadow-stone-200/50', 
-      badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
+  const targetSections: Array<{
+    key: 'ready' | 'process';
+    title: string;
+    bgClass: string;
+    badgeClass: string;
+  }> = [
+    {
+      key: 'ready',
+      title: '✅ Completed Goods',
+      bgClass: 'bg-emerald-50 border-emerald-300 shadow-xl shadow-stone-200/50',
+      badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300'
     },
-    { 
-      key: 'process', 
-      title: '🛠️ In Progress', 
-      bgClass: 'bg-blue-50 border-blue-300 shadow-xl shadow-stone-200/50', 
-      badgeClass: 'bg-blue-100 text-blue-800 border border-blue-300' 
+    {
+      key: 'process',
+      title: '🛠️ In Progress',
+      bgClass: 'bg-blue-50 border-blue-300 shadow-xl shadow-stone-200/50',
+      badgeClass: 'bg-blue-100 text-blue-800 border border-blue-300'
     }
   ];
 
-  const hasDeletedItems = items.filter(i => i.status === 'deleted').length > 0;
+  const hasDeletedItems = items.filter((i) => i.status === 'deleted').length > 0;
 
-  targetSections.forEach(section => {
+  targetSections.forEach((section) => {
     const groupItems = items
-      .filter(item => item.status === section.key)
+      .filter((item) => item.status === section.key)
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+
     const count = groupItems.length;
-    
     const sectionDiv = document.createElement('div');
     sectionDiv.id = `${section.key}-section`;
     sectionDiv.className = `rounded-3xl p-4 md:p-8 border mb-8 ${section.bgClass}`;
 
-    const undoButtonHtml = hasDeletedItems 
-      ? `<button onclick="undoLastDelete()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Вернуть последнее удаление"><span>↩️ Undo</span></button>`
+    const undoButtonHtml = hasDeletedItems
+      ? `<button onclick="undoLastDelete()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Undo last delete"><span>↩️ Undo</span></button>`
       : '';
 
-    // Если это секция Completed Goods и в ней есть товары, добавляем кнопку "Зафиксировать отправку" и кнопку архива
-    let specialActionButtons = '';
-    if (section.key === 'ready' && count > 0) {
-      specialActionButtons = `<button onclick="shipCompletedGoods()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Отправить партию в архив и очистить экран"><span>📦 Зафиксировать отправку</span></button>`;
-    }
+    const specialActionButtons = section.key === 'ready' && count > 0
+      ? `<button onclick="shipCompletedGoods()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Archive completed shipment and clear screen"><span>📦 Ship Goods</span></button>`
+      : '';
 
-    // Кнопка доступа ко всем прошлым архивам отправок
-    let archiveHistoryBtn = `<button onclick="openShipmentArchiveModal()" class="bg-stone-700 hover:bg-stone-800 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Посмотреть архив отправок за месяц"><span>📁 Архив отправок</span></button>`;
+    const archiveHistoryBtn = `<button onclick="openShipmentArchiveModal()" class="bg-stone-700 hover:bg-stone-800 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1" title="Open shipment archive"><span>📁 Shipment Archive</span></button>`;
 
-    const actionButtonsHtml = `<div class="flex flex-wrap items-center gap-2 no-print">
+    const actionButtonsHtml = `
+      <div class="flex flex-wrap items-center gap-2 no-print">
         ${archiveHistoryBtn}
         ${undoButtonHtml}
         ${specialActionButtons}
-        <button id="print-${section.key}-table" class="bg-stone-800 hover:bg-stone-900 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1"><span>🖨️ Print / PDF</span></button>
+        <button id="print-${section.key}-table" class="bg-stone-800 hover:bg-stone-900 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1"><span>🖨️ Print</span></button>
         <button id="copy-${section.key}-table" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3.5 py-2 rounded-xl font-medium transition-colors shadow-sm flex items-center space-x-1"><span>📋 To Word</span></button>
-       </div>`;
+      </div>
+    `;
 
     let tableContent = `
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
@@ -705,22 +1110,20 @@ function renderDashboard(): void {
     } else {
       tableContent += `<div class="space-y-3 task-list-container" data-section="${section.key}">`;
 
-      groupItems.forEach((item: any, index) => {
-        let actionButton = '';
-        if (section.key === 'process') {
-          actionButton = `<button onclick="markAsReady(${item.id})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-semibold transition-colors shadow-sm shrink-0">✅ Done</button>`;
-        }
+      groupItems.forEach((item, index) => {
+        const actionButton = section.key === 'process'
+          ? `<button onclick="markAsReady(${item.id})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-semibold transition-colors shadow-sm shrink-0">✅ Done</button>`
+          : '';
 
-        const text = `${item.title} ${item.code}`.toUpperCase();
+        const upperText = `${item.title} ${item.code}`.toUpperCase();
         let borderAccentClass = 'border-l-stone-300';
-        
-        if (text.indexOf('END PAPER') !== -1) {
+        if (upperText.includes('END PAPER')) {
           borderAccentClass = 'border-l-sky-500 hover:bg-sky-50/50';
-        } else if (text.indexOf('BXT') !== -1) {
+        } else if (upperText.includes('BXT')) {
           borderAccentClass = 'border-l-red-500 hover:bg-red-50/50';
-        } else if (text.indexOf('FM') !== -1) {
+        } else if (upperText.includes('FM')) {
           borderAccentClass = 'border-l-emerald-500 hover:bg-emerald-50/50';
-        } else if (text.indexOf('INKJET') !== -1 || text.indexOf('LAZER') !== -1 || text.indexOf('LASER') !== -1) {
+        } else if (upperText.includes('INKJET') || upperText.includes('LAZER') || upperText.includes('LASER')) {
           borderAccentClass = 'border-l-purple-500 hover:bg-purple-50/50';
         }
 
@@ -728,16 +1131,15 @@ function renderDashboard(): void {
         const currentMultiplier = item.multiplier ?? 100;
         const rowTotal = currentQty * currentMultiplier;
         const hasNote = Boolean(item.note && item.note.trim().length > 0);
-
-        const catalogEntry = catalogDatabase.find(c => c.code === item.code);
+        const catalogEntry = catalogDatabase.find((c) => c.code === item.code);
 
         let secondFileHtml = '';
         if (catalogEntry?.pdfUrl2) {
-          const isWord = catalogEntry.pdfUrl2.toLowerCase().endsWith('.doc') || catalogEntry.pdfUrl2.toLowerCase().endsWith('.docx');
+          const isWord = /\.(doc|docx)$/i.test(catalogEntry.pdfUrl2);
           const labelText = isWord ? 'Word' : 'Label';
           const icon = isWord ? '📝' : '📄';
-          const colorClasses = isWord 
-            ? 'bg-sky-50 hover:bg-sky-100 border-sky-200 text-sky-700' 
+          const colorClasses = isWord
+            ? 'bg-sky-50 hover:bg-sky-100 border-sky-200 text-sky-700'
             : 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-600';
 
           secondFileHtml = `
@@ -748,12 +1150,12 @@ function renderDashboard(): void {
           `;
         }
 
-        const noteBtnClass = hasNote 
-          ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700 shadow-sm' 
+        const noteBtnClass = hasNote
+          ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700 shadow-sm'
           : 'bg-stone-50 text-stone-400 hover:text-rose-600 border-stone-200 hover:bg-rose-50';
 
-        const noteButtonHtml = section.key === 'process' 
-          ? `<button onclick="openNoteModal(${item.id})" class="p-2 rounded-xl border text-xs transition-colors shrink-0 ${noteBtnClass}" title="${hasNote ? 'Изменить заметку: ' + item.note : 'Добавить заметку'}">💬</button>`
+        const noteButtonHtml = section.key === 'process'
+          ? `<button onclick="openNoteModal(${item.id})" class="p-2 rounded-xl border text-xs transition-colors shrink-0 ${noteBtnClass}" title="${hasNote ? 'Edit note: ' + item.note : 'Add note'}">💬</button>`
           : '';
 
         tableContent += `
@@ -763,9 +1165,9 @@ function renderDashboard(): void {
                 <button onclick="moveItemUp(${item.id})" class="text-stone-400 hover:text-stone-700 text-xs px-1" title="Move Up">▲</button>
                 <button onclick="moveItemDown(${item.id})" class="text-stone-400 hover:text-stone-700 text-xs px-1" title="Move Down">▼</button>
               </div>
-              
+
               <span class="text-stone-600 font-bold text-xs w-7 h-7 flex items-center justify-center bg-stone-100 border border-stone-200 rounded-lg shrink-0">${index + 1}</span>
-              
+
               <a href="${item.pdfUrl}" target="_blank" title="Open PDF" class="group flex items-center space-x-1.5 bg-stone-50 hover:bg-blue-50 px-3 py-1.5 rounded-xl border border-stone-200 transition-colors shrink-0">
                 <span class="font-mono font-bold text-blue-600 text-sm">${item.code}</span>
                 <span class="text-xs text-stone-400 group-hover:text-blue-600">📄</span>
@@ -804,41 +1206,42 @@ function renderDashboard(): void {
     dashboardContainer.appendChild(sectionDiv);
   });
 
-  document.querySelectorAll('.item-calc-input').forEach(input => {
+  document.querySelectorAll<HTMLInputElement>('.item-calc-input').forEach((input) => {
     input.addEventListener('change', async (e) => {
       const target = e.target as HTMLInputElement;
       const id = Number(target.getAttribute('data-id'));
-      const field = target.getAttribute('data-field');
+      const field = target.getAttribute('data-field') as 'quantity' | 'multiplier' | null;
       const val = Number(target.value) || 0;
 
-      const targetItem: any = items.find(i => i.id === id);
+      const targetItem = items.find((i) => i.id === id);
       if (targetItem && field) {
         targetItem[field] = val;
       }
 
       try {
-        const updateObj: any = {};
-        updateObj[field!] = val;
-        await supabaseClient.from(TABLE_NAME).update(updateObj).eq('id', id);
-        await updateLastModifiedTime();
+        if (field) {
+          await supabaseClient.from(TABLE_NAME).update({ [field]: val }).eq('id', id);
+          await updateLastModifiedTime();
+        }
       } catch (err) {
         console.error('Error updating in Supabase:', err);
       }
-
       renderDashboard();
     });
   });
 
-  document.querySelectorAll('.delete-btn').forEach(btn => {
+  document.querySelectorAll<HTMLButtonElement>('.delete-btn').forEach((btn) => {
     btn.addEventListener('click', async (e) => {
       const target = e.currentTarget as HTMLButtonElement;
       const id = Number(target.getAttribute('data-id'));
       if (!id) return;
 
-      const item = items.find(i => i.id === id);
+      const item = items.find((i) => i.id === id);
       if (!item) return;
 
-      if (!confirm(`Удалить позицию "${item.title}"? (Её можно будет вернуть кнопкой Undo сверху)`)) return;
+      if (!confirm(`Delete "${item.title}"? (You can restore it using Undo)`)) {
+        return;
+      }
 
       try {
         const { error } = await supabaseClient
@@ -847,69 +1250,63 @@ function renderDashboard(): void {
           .eq('id', id);
 
         if (error) {
-          console.error('Ошибка удаления:', error);
-          alert('Не удалось удалить: ' + error.message);
+          console.error('Delete error:', error);
+          alert('Failed to delete item: ' + error.message);
         } else {
           item.status = 'deleted';
           await updateLastModifiedTime();
           renderDashboard();
         }
       } catch (err) {
-        console.error('Исключение при удалении:', err);
+        console.error('Delete exception:', err);
       }
     });
   });
 }
 
-(window as any).moveItemUp = async function(itemId: number) {
-  const item = items.find(i => i.id === itemId);
+(window as any).moveItemUp = async function (itemId: number): Promise<void> {
+  const item = items.find((i) => i.id === itemId);
   if (!item) return;
 
   const sectionItems = items
-    .filter(i => i.status === item.status)
+    .filter((i) => i.status === item.status)
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
-  const index = sectionItems.findIndex(i => i.id === itemId);
+  const index = sectionItems.findIndex((i) => i.id === itemId);
   if (index <= 0) return;
 
   sectionItems.splice(index, 1);
   sectionItems.splice(index - 1, 0, item);
-
   sectionItems.forEach((it, idx) => {
     it.sort_order = idx;
   });
 
-  const otherItems = items.filter(i => i.status !== item.status);
-  items = [...otherItems, ...sectionItems];
-
+  items = [...items.filter((i) => i.status !== item.status), ...sectionItems];
   await saveOrderAndRefresh();
 };
 
-(window as any).moveItemDown = async function(itemId: number) {
-  const item = items.find(i => i.id === itemId);
+(window as any).moveItemDown = async function (itemId: number): Promise<void> {
+  const item = items.find((i) => i.id === itemId);
   if (!item) return;
 
   const sectionItems = items
-    .filter(i => i.status === item.status)
+    .filter((i) => i.status === item.status)
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
-  const index = sectionItems.findIndex(i => i.id === itemId);
+  const index = sectionItems.findIndex((i) => i.id === itemId);
   if (index === -1 || index >= sectionItems.length - 1) return;
 
   sectionItems.splice(index, 1);
   sectionItems.splice(index + 1, 0, item);
-
   sectionItems.forEach((it, idx) => {
     it.sort_order = idx;
   });
 
-  const otherItems = items.filter(i => i.status !== item.status);
-  items = [...otherItems, ...sectionItems];
-
+  items = [...items.filter((i) => i.status !== item.status), ...sectionItems];
   await saveOrderAndRefresh();
 };
 
-async function saveOrderAndRefresh() {
+async function saveOrderAndRefresh(): Promise<void> {
   try {
     for (const item of items) {
       await supabaseClient
@@ -919,7 +1316,7 @@ async function saveOrderAndRefresh() {
     }
     await updateLastModifiedTime();
   } catch (err) {
-    console.warn('Ошибка сохранения порядка в базу:', err);
+    console.warn('Error saving sort order:', err);
   }
   renderDashboard();
 }
@@ -929,17 +1326,8 @@ async function handleRefreshClick(): Promise<void> {
     refreshButton.disabled = true;
     refreshButton.style.opacity = '0.6';
   }
-
   try {
-    const { data: taskData, error: taskError } = await supabaseClient.from(TABLE_NAME).select('*');
-    if (taskError) {
-      console.error('Ошибка загрузки задач:', taskError.message);
-    } else if (taskData) {
-      items = taskData;
-      renderDashboard();
-    }
-  } catch (err) {
-    console.error('Ошибка рефреша:', err);
+    await fetchItemsFromSupabase();
   } finally {
     if (refreshButton) {
       refreshButton.disabled = false;
@@ -948,9 +1336,7 @@ async function handleRefreshClick(): Promise<void> {
   }
 }
 
-if (refreshButton) {
-  refreshButton.addEventListener('click', handleRefreshClick);
-}
+refreshButton?.addEventListener('click', handleRefreshClick);
 
 renderHeaderDate();
 fetchItemsFromSupabase();
