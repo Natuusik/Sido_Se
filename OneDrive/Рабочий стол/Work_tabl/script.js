@@ -1,13 +1,4 @@
 "use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
 const SUPABASE_URL = 'https://vuppdvlpbyzhcmalhoi.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_frIjzGAOaW77jegazxN-_Q_OUqN-hzO';
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -54,24 +45,22 @@ function formatTitle(title) {
     });
 }
 // Загрузка данных из Supabase
-function fetchItemsFromSupabase() {
-    return __awaiter(this, void 0, void 0, function* () {
-        try {
-            const { data, error } = yield supabaseClient.from(TABLE_NAME).select('*');
-            if (error) {
-                console.error('Supabase error:', error.message);
-            }
-            else if (data) {
-                items = data;
-            }
+async function fetchItemsFromSupabase() {
+    try {
+        const { data, error } = await supabaseClient.from(TABLE_NAME).select('*');
+        if (error) {
+            console.error('Supabase error:', error.message);
         }
-        catch (err) {
-            console.error('Fetch exception:', err);
+        else if (data) {
+            items = data;
         }
-        finally {
-            renderDashboard();
-        }
-    });
+    }
+    catch (err) {
+        console.error('Fetch exception:', err);
+    }
+    finally {
+        renderDashboard();
+    }
 }
 function renderDashboard() {
     if (!dashboardContainer)
@@ -209,7 +198,7 @@ function renderDashboard() {
     // Обработчик отправки формы добавления
     const addItemForm = document.getElementById('add-item-form');
     if (addItemForm) {
-        addItemForm.addEventListener('submit', (e) => __awaiter(this, void 0, void 0, function* () {
+        addItemForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const codeInput = document.getElementById('product-code');
             const titleInput = document.getElementById('product-title');
@@ -224,7 +213,7 @@ function renderDashboard() {
                 status: 'process',
                 pdfUrl: `./docs/${code}.pdf`
             };
-            const { error } = yield supabaseClient.from(TABLE_NAME).insert([newItem]);
+            const { error } = await supabaseClient.from(TABLE_NAME).insert([newItem]);
             if (error) {
                 console.error('Error inserting item:', error.message);
                 alert('Ошибка сохранения в Supabase: ' + error.message);
@@ -234,9 +223,9 @@ function renderDashboard() {
                 titleInput.value = '';
                 lastUpdateTime = new Date();
                 renderLastUpdateTime();
-                yield fetchItemsFromSupabase();
+                await fetchItemsFromSupabase();
             }
-        }));
+        });
     }
 }
 // Инициализация при старте
@@ -246,14 +235,14 @@ renderDashboard();
 fetchItemsFromSupabase();
 // Обработка кликов по кнопкам (Done и Delete)
 if (dashboardContainer) {
-    dashboardContainer.addEventListener('click', (e) => __awaiter(void 0, void 0, void 0, function* () {
+    dashboardContainer.addEventListener('click', async (e) => {
         const target = e.target;
         const doneBtn = target.closest('.move-to-ready-btn');
         if (doneBtn) {
             const idStr = doneBtn.getAttribute('data-id');
             if (idStr) {
                 const itemId = Number(idStr);
-                const { error } = yield supabaseClient
+                const { error } = await supabaseClient
                     .from(TABLE_NAME)
                     .update({ status: 'ready' })
                     .eq('id', itemId);
@@ -263,7 +252,7 @@ if (dashboardContainer) {
                 else {
                     lastUpdateTime = new Date();
                     renderLastUpdateTime();
-                    yield fetchItemsFromSupabase();
+                    await fetchItemsFromSupabase();
                 }
             }
         }
@@ -272,7 +261,7 @@ if (dashboardContainer) {
             const idStr = deleteBtn.getAttribute('data-id');
             if (idStr) {
                 const itemId = Number(idStr);
-                const { error } = yield supabaseClient
+                const { error } = await supabaseClient
                     .from(TABLE_NAME)
                     .delete()
                     .eq('id', itemId);
@@ -282,9 +271,9 @@ if (dashboardContainer) {
                 else {
                     lastUpdateTime = new Date();
                     renderLastUpdateTime();
-                    yield fetchItemsFromSupabase();
+                    await fetchItemsFromSupabase();
                 }
             }
         }
-    }));
+    });
 }
