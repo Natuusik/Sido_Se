@@ -1,3 +1,5 @@
+
+// ========== Часть 1 ================================
 // Объявляем глобальные объекты, загруженные из CDN в HTML
 declare const supabase: any;
 declare const jspdf: any;
@@ -98,6 +100,8 @@ const catalogDatabase: CatalogItem[] = [
   { code: "732048_Special", title: "BXT Landscape 295x210 Black", pdfUrl: "./docs/732048_Special.pdf" },
 ];
 
+// ========== Часть 2 ================================
+
 let items: ProductionItem[] = [];
 let lastUpdateTime: Date | null = null;
 let cachedArchiveData: ShipmentBatch[] = [];
@@ -162,7 +166,7 @@ function formatTitle(title: string): string {
     return `<span style="font-style: italic; text-decoration: underline;">${match}</span>`;
   });
 }
-
+// ========== Часть 3 ================================
 function formatBatchNameEn(batchName: string): string {
   if (!batchName) return 'Shipment';
 
@@ -213,7 +217,7 @@ function formatDateDots(input: string | Date): string {
 
   return trimmed;
 }
-
+// ========== Часть 4 ================================
 function formatDateTimeDots(dateStr: string): string {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return String(dateStr);
@@ -253,6 +257,8 @@ async function fetchItemsFromSupabase(): Promise<void> {
   }
 }
 
+// ========== Часть 5 ================================
+
 (window as any).markAsReady = async function (itemId: number): Promise<void> {
   try {
     const item = items.find((i) => i.id === itemId);
@@ -280,6 +286,8 @@ async function fetchItemsFromSupabase(): Promise<void> {
   }
 };
 
+// ========== Часть 6 ================================
+
 (window as any).undoLastDelete = async function (): Promise<void> {
   const deletedItems = items.filter((i) => i.status === 'deleted');
   if (deletedItems.length === 0) return;
@@ -302,6 +310,8 @@ async function fetchItemsFromSupabase(): Promise<void> {
     console.error('Error in undoLastDelete:', err);
   }
 };
+
+// ========== Часть 7 ================================
 
 (window as any).editItemModal = function (itemId: number): void {
   const item = items.find((i) => i.id === itemId);
@@ -338,7 +348,7 @@ async function fetchItemsFromSupabase(): Promise<void> {
       renderDashboard();
     });
 };
-
+// ========== Часть 8 ================================
 (window as any).shipCompletedGoods = async function (): Promise<void> {
   const readyItems = items.filter((i) => i.status === 'ready');
   if (readyItems.length === 0) {
@@ -380,7 +390,7 @@ async function fetchItemsFromSupabase(): Promise<void> {
     alert('An error occurred while shipping.');
   }
 };
-
+// ========== Часть 9 ================================
 // ==========================================
 // Shipment Archive: Word, PDF, Print, Clear
 // ==========================================
@@ -483,7 +493,7 @@ async function fetchItemsFromSupabase(): Promise<void> {
     }
   }
 };
-
+// ========== Часть 10 ================================
 function getFilteredArchiveBatches(): ShipmentBatch[] {
   const monthSelect = document.getElementById('archive-month-filter') as HTMLSelectElement | null;
   const selectedMonth = monthSelect ? monthSelect.value : 'all';
@@ -508,7 +518,7 @@ function getFilteredArchiveBatches(): ShipmentBatch[] {
     contentContainer.innerHTML = `<p class="text-stone-400 text-sm italic text-center py-6">No shipments found for the selected month.</p>`;
     return;
   }
-
+// ========== Часть 11 ================================
   let html = '';
   filteredData.forEach((batch) => {
     const dateFormatted = new Date(batch.shipped_at).toLocaleString('en-US');
@@ -562,6 +572,7 @@ function getFilteredArchiveBatches(): ShipmentBatch[] {
 
   contentContainer.innerHTML = html;
 };
+// ========== Часть 12 ================================
 
 function buildArchiveReportHtml(batches: ShipmentBatch[], reportTitle: string): string {
   let sectionsHtml = '';
@@ -622,7 +633,63 @@ function buildArchiveReportHtml(batches: ShipmentBatch[], reportTitle: string): 
     </div>
   `;
 }
+// ========== Часть 12/1 ================================
+function buildDashboardSectionReportHtml(sectionKey: 'ready' | 'process'): string {
+  const sectionTitle = sectionKey === 'ready' ? 'Completed Goods' : 'In Progress';
+  const sectionItems = items
+    .filter((item) => item.status === sectionKey)
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
+  let grandTotal = 0;
+  let rowsHtml = '';
+
+  sectionItems.forEach((item, index) => {
+    const qty = item.quantity ?? 1;
+    const mult = item.multiplier ?? 100;
+    const total = qty * mult;
+    grandTotal += total;
+
+    const noteText = item.note && item.note.trim() ? ` — <em>Note: ${item.note.trim()}</em>` : '';
+
+    rowsHtml += `
+      <tr>
+        <td width="38" style="width: 38px; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; white-space: nowrap; color: #475569;">${index + 1}</td>
+        <td width="96" style="width: 96px; border: 1px solid #cbd5e1; padding: 6px 8px; font-family: Consolas, 'Courier New', monospace; font-weight: bold; white-space: nowrap; color: #0f172a;">${item.code}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 6px 10px; color: #1e293b; word-break: break-word;">${item.title}${noteText}</td>
+        <td width="56" style="width: 56px; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; white-space: nowrap; color: #1e293b;">${qty}</td>
+        <td width="64" style="width: 64px; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; white-space: nowrap; color: #1e293b;">${mult}</td>
+        <td width="82" style="width: 82px; border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; font-weight: bold; white-space: nowrap; color: #0f172a;">${total}</td>
+      </tr>
+    `;
+  });
+
+  const dateLabel = new Date().toLocaleString('en-US');
+
+  return `
+    <div style="font-family: Calibri, Arial, sans-serif; color: #0f172a;">
+      <h2 style="margin: 0 0 4px 0; font-size: 18px; color: #0f172a;">ERP Dashboard — ${sectionTitle}</h2>
+      <div style="font-size: 11px; color: #475563; margin-bottom: 12px; border-bottom: 2px solid #cbd5e1; padding-bottom: 6px;">
+        Generated: ${dateLabel} &nbsp;|&nbsp; Items: ${sectionItems.length} &nbsp;|&nbsp; Total units: <strong>${grandTotal}</strong>
+      </div>
+      <table width="100%" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; table-layout: fixed; font-family: Calibri, Arial, sans-serif; font-size: 12px;">
+        <thead>
+          <tr style="background-color: #f1f5f9;">
+            <th width="38" style="width: 38px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: center; white-space: nowrap; color: #334155;">#</th>
+            <th width="96" style="width: 96px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; white-space: nowrap; color: #334155;">Code</th>
+            <th style="border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; color: #334155;">Product Title</th>
+            <th width="56" style="width: 56px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: right; white-space: nowrap; color: #334155;">Qty</th>
+            <th width="64" style="width: 64px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: right; white-space: nowrap; color: #334155;">Mult.</th>
+            <th width="82" style="width: 82px; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: right; white-space: nowrap; color: #334155;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml || `<tr><td colspan="6" style="border: 1px solid #cbd5e1; padding: 10px; text-align: center; color: #64748b;">No items in this section.</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+// ========== Часть 13 ================================
 function exportHtmlToWordFile(htmlContent: string, fileName: string): void {
   const fullDoc = `
     <html xmlns:o="urn:schemas-microsoft-com:office:office"
@@ -665,6 +732,8 @@ function exportHtmlToWordFile(htmlContent: string, fileName: string): void {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+// ========== Часть 14 ================================
 
 function exportBatchesToPdfFile(batches: ShipmentBatch[], reportTitle: string, fileName: string): void {
   const jsPdfLib = (window as any).jspdf?.jsPDF;
@@ -713,7 +782,7 @@ function exportBatchesToPdfFile(batches: ShipmentBatch[], reportTitle: string, f
         String(total)
       ];
     });
-
+// ========== Часть 15 ================================
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(15, 23, 42);
@@ -793,6 +862,8 @@ function triggerPrintHtml(htmlContent: string): void {
 
   exportHtmlToWordFile(reportHtml, safeFileName);
 };
+
+// ========== Часть 16 ================================
 
 (window as any).downloadFilteredArchivePdf = function (): void {
   const batches = getFilteredArchiveBatches();
@@ -886,7 +957,7 @@ function triggerPrintHtml(htmlContent: string): void {
     alert('An error occurred while clearing the archive.');
   }
 };
-
+// ========== Часть 17 ================================
 // ==========================================
 // Notes
 // ==========================================
@@ -946,7 +1017,7 @@ function triggerPrintHtml(htmlContent: string): void {
     alert('Failed to save note.');
   }
 };
-
+// ========== Часть 18 ================================
 // ==========================================
 // Dashboard Render
 // ==========================================
@@ -1126,7 +1197,7 @@ function renderDashboard(): void {
         } else if (upperText.includes('INKJET') || upperText.includes('LAZER') || upperText.includes('LASER')) {
           borderAccentClass = 'border-l-purple-500 hover:bg-purple-50/50';
         }
-
+// ========== Часть 19 ================================
         const currentQty = item.quantity ?? 1;
         const currentMultiplier = item.multiplier ?? 100;
         const rowTotal = currentQty * currentMultiplier;
@@ -1205,6 +1276,7 @@ function renderDashboard(): void {
     sectionDiv.innerHTML = tableContent;
     dashboardContainer.appendChild(sectionDiv);
   });
+// ========== Часть 20 ================================
 
   document.querySelectorAll<HTMLInputElement>('.item-calc-input').forEach((input) => {
     input.addEventListener('change', async (e) => {
@@ -1242,7 +1314,26 @@ function renderDashboard(): void {
       if (!confirm(`Delete "${item.title}"? (You can restore it using Undo)`)) {
         return;
       }
+(['ready', 'process'] as const).forEach((sectionKey) => {
+    const printBtn = document.getElementById(`print-${sectionKey}-table`);
+    const wordBtn = document.getElementById(`copy-${sectionKey}-table`);
 
+    printBtn?.addEventListener('click', () => {
+      const html = buildDashboardSectionReportHtml(sectionKey);
+      triggerPrintHtml(html);
+    });
+
+    wordBtn?.addEventListener('click', () => {
+      const hasItems = items.some((i) => i.status === sectionKey);
+      if (!hasItems) {
+        alert('No items to export.');
+        return;
+      }
+      const html = buildDashboardSectionReportHtml(sectionKey);
+      const stamp = new Date().toISOString().slice(0, 10);
+      exportHtmlToWordFile(html, `Dashboard_${sectionKey}_${stamp}`);
+    });
+  });
       try {
         const { error } = await supabaseClient
           .from(TABLE_NAME)
@@ -1263,6 +1354,37 @@ function renderDashboard(): void {
     });
   });
 }
+// ========== Часть 21 ================================
+(window as any).printDashboardSection = function (sectionKey: 'ready' | 'process'): void {
+  try {
+    const html = buildDashboardSectionReportHtml(sectionKey);
+    if (!html || !html.trim()) {
+      window.print();
+      return;
+    }
+    triggerPrintHtml(html);
+  } catch (err) {
+    console.error('Dashboard print error:', err);
+    window.print();
+  }
+};
+
+(window as any).exportDashboardSectionWord = function (sectionKey: 'ready' | 'process'): void {
+  const hasItems = items.some((i) => i.status === sectionKey);
+  if (!hasItems) {
+    alert('No items to export.');
+    return;
+  }
+
+  try {
+    const html = buildDashboardSectionReportHtml(sectionKey);
+    const stamp = new Date().toISOString().slice(0, 10);
+    exportHtmlToWordFile(html, `Dashboard_${sectionKey}_${stamp}`);
+  } catch (err) {
+    console.error('Dashboard Word export error:', err);
+    alert('Ошибка экспорта в Word: ' + (err instanceof Error ? err.message : String(err)));
+  }
+};
 
 (window as any).moveItemUp = async function (itemId: number): Promise<void> {
   const item = items.find((i) => i.id === itemId);
@@ -1337,6 +1459,26 @@ async function handleRefreshClick(): Promise<void> {
 }
 
 refreshButton?.addEventListener('click', handleRefreshClick);
+
+document.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement | null;
+  if (!target) return;
+
+  const printBtn = target.closest<HTMLButtonElement>('#print-ready-table, #print-process-table');
+  if (printBtn) {
+    event.preventDefault();
+    const sectionKey: 'ready' | 'process' = printBtn.id.includes('ready') ? 'ready' : 'process';
+    (window as any).printDashboardSection(sectionKey);
+    return;
+  }
+
+  const wordBtn = target.closest<HTMLButtonElement>('#copy-ready-table, #copy-process-table');
+  if (wordBtn) {
+    event.preventDefault();
+    const sectionKey: 'ready' | 'process' = wordBtn.id.includes('ready') ? 'ready' : 'process';
+    (window as any).exportDashboardSectionWord(sectionKey);
+  }
+});
 
 renderHeaderDate();
 fetchItemsFromSupabase();
