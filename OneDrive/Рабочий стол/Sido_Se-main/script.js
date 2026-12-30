@@ -1309,5 +1309,29 @@ function handleRefreshClick() {
     });
 }
 refreshButton === null || refreshButton === void 0 ? void 0 : refreshButton.addEventListener('click', handleRefreshClick);
+document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!target)
+        return;
+    const printBtn = target.closest('#print-ready-table, #print-process-table');
+    if (printBtn) {
+        const sectionKey = printBtn.id.includes('ready') ? 'ready' : 'process';
+        const html = buildDashboardSectionReportHtml(sectionKey);
+        triggerPrintHtml(html);
+        return;
+    }
+    const wordBtn = target.closest('#copy-ready-table, #copy-process-table');
+    if (wordBtn) {
+        const sectionKey = wordBtn.id.includes('ready') ? 'ready' : 'process';
+        const hasItems = items.some((i) => i.status === sectionKey);
+        if (!hasItems) {
+            alert('No items to export.');
+            return;
+        }
+        const html = buildDashboardSectionReportHtml(sectionKey);
+        const stamp = new Date().toISOString().slice(0, 10);
+        exportHtmlToWordFile(html, `Dashboard_${sectionKey}_${stamp}`);
+    }
+});
 renderHeaderDate();
 fetchItemsFromSupabase();

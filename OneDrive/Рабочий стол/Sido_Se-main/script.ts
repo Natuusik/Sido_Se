@@ -1428,6 +1428,30 @@ async function handleRefreshClick(): Promise<void> {
 }
 
 refreshButton?.addEventListener('click', handleRefreshClick);
+document.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement | null;
+  if (!target) return;
 
+  const printBtn = target.closest<HTMLButtonElement>('#print-ready-table, #print-process-table');
+  if (printBtn) {
+    const sectionKey: 'ready' | 'process' = printBtn.id.includes('ready') ? 'ready' : 'process';
+    const html = buildDashboardSectionReportHtml(sectionKey);
+    triggerPrintHtml(html);
+    return;
+  }
+
+  const wordBtn = target.closest<HTMLButtonElement>('#copy-ready-table, #copy-process-table');
+  if (wordBtn) {
+    const sectionKey: 'ready' | 'process' = wordBtn.id.includes('ready') ? 'ready' : 'process';
+    const hasItems = items.some((i) => i.status === sectionKey);
+    if (!hasItems) {
+      alert('No items to export.');
+      return;
+    }
+    const html = buildDashboardSectionReportHtml(sectionKey);
+    const stamp = new Date().toISOString().slice(0, 10);
+    exportHtmlToWordFile(html, `Dashboard_${sectionKey}_${stamp}`);
+  }
+});
 renderHeaderDate();
 fetchItemsFromSupabase();
