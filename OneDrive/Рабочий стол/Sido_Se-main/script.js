@@ -1234,6 +1234,36 @@ function renderDashboard() {
     });
 }
 // ========== Часть 21 ================================
+window.printDashboardSection = function (sectionKey) {
+    try {
+        const html = buildDashboardSectionReportHtml(sectionKey);
+        if (!html || !html.trim()) {
+            window.print();
+            return;
+        }
+        triggerPrintHtml(html);
+    }
+    catch (err) {
+        console.error('Dashboard print error:', err);
+        window.print();
+    }
+};
+window.exportDashboardSectionWord = function (sectionKey) {
+    const hasItems = items.some((i) => i.status === sectionKey);
+    if (!hasItems) {
+        alert('No items to export.');
+        return;
+    }
+    try {
+        const html = buildDashboardSectionReportHtml(sectionKey);
+        const stamp = new Date().toISOString().slice(0, 10);
+        exportHtmlToWordFile(html, `Dashboard_${sectionKey}_${stamp}`);
+    }
+    catch (err) {
+        console.error('Dashboard Word export error:', err);
+        alert('Ошибка экспорта в Word: ' + (err instanceof Error ? err.message : String(err)));
+    }
+};
 window.moveItemUp = function (itemId) {
     return __awaiter(this, void 0, void 0, function* () {
         const item = items.find((i) => i.id === itemId);
@@ -1315,22 +1345,16 @@ document.addEventListener('click', (event) => {
         return;
     const printBtn = target.closest('#print-ready-table, #print-process-table');
     if (printBtn) {
+        event.preventDefault();
         const sectionKey = printBtn.id.includes('ready') ? 'ready' : 'process';
-        const html = buildDashboardSectionReportHtml(sectionKey);
-        triggerPrintHtml(html);
+        window.printDashboardSection(sectionKey);
         return;
     }
     const wordBtn = target.closest('#copy-ready-table, #copy-process-table');
     if (wordBtn) {
+        event.preventDefault();
         const sectionKey = wordBtn.id.includes('ready') ? 'ready' : 'process';
-        const hasItems = items.some((i) => i.status === sectionKey);
-        if (!hasItems) {
-            alert('No items to export.');
-            return;
-        }
-        const html = buildDashboardSectionReportHtml(sectionKey);
-        const stamp = new Date().toISOString().slice(0, 10);
-        exportHtmlToWordFile(html, `Dashboard_${sectionKey}_${stamp}`);
+        window.exportDashboardSectionWord(sectionKey);
     }
 });
 renderHeaderDate();
